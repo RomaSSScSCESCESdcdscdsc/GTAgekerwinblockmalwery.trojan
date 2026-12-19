@@ -19,8 +19,8 @@ jobs:
 
       - name: Prepare Electron wrapper
         run: |
-          mkdir app_src electron
-          copy block.html app_src\index.html
+          New-Item -ItemType Directory -Force -Path app_src, electron | Out-Null
+          Copy-Item -Path block.html -Destination app_src\index.html -Force
           node -e "const fs = require('fs'); fs.writeFileSync('package.json', JSON.stringify({ name: 'block-prank', productName: 'Block Alert', description: 'Standalone HTML App', author: 'M4xX', version: '1.0.0', main: 'electron/main.cjs' }, null, 2));"
           node -e "const fs = require('fs'); fs.writeFileSync('electron/main.cjs', 'const { app, BrowserWindow } = require(\"electron\"); const path = require(\"path\"); function createWindow() { const win = new BrowserWindow({ width: 1280, height: 800, autoHideMenuBar: true, webPreferences: { contextIsolation: true } }); win.loadFile(path.join(__dirname, \"..\", \"app_src\", \"index.html\")); } app.whenReady().then(() => { createWindow(); app.on(\"activate\", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); }); app.on(\"window-all-closed\", () => { if (process.platform !== \"darwin\") app.quit(); });');"
           node -e "const fs = require('fs'); fs.writeFileSync('electron-builder.json', JSON.stringify({ appId: 'com.m4xx.blockalert', productName: 'Block Alert', directories: { output: 'release' }, files: ['app_src/**/*', 'electron/**/*'], win: { target: ['portable'] } }, null, 2));"
