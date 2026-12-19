@@ -1,218 +1,95 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<title>Windows Security Alert</title>
-<style>
-  * {
-    box-sizing: border-box;
-    user-select: none;
-  }
-  body {
-    margin: 0;
-    padding: 0;
-    background-color: #0b0e14;
-    color: #fff;
-    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-    height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    cursor: not-allowed;
-  }
-  .window {
-    background-color: #161b22;
-    border: 2px solid #d9383a;
-    border-radius: 6px;
-    width: 680px;
-    max-width: 92%;
-    box-shadow: 0 0 60px rgba(217, 56, 58, 0.35);
-    overflow: hidden;
-    cursor: default;
-  }
-  .header {
-    background-color: #d9383a;
-    padding: 16px 24px;
-    font-size: 22px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .header span {
-    letter-spacing: 0.5px;
-  }
-  .content {
-    padding: 28px 32px;
-    text-align: center;
-  }
-  .warning-title {
-    color: #ff5c5c;
-    font-size: 20px;
-    font-weight: bold;
-    margin-bottom: 14px;
-  }
-  .text {
-    font-size: 15px;
-    line-height: 1.6;
-    color: #d0d7de;
-    margin-bottom: 22px;
-    text-align: left;
-    background: #0d1117;
-    padding: 16px;
-    border-left: 4px solid #d9383a;
-    border-radius: 4px;
-  }
-  .timer-box {
-    font-size: 18px;
-    margin-bottom: 20px;
-    color: #ffae42;
-    font-weight: bold;
-  }
-  .input-group {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-  input[type="text"] {
-    padding: 10px 14px;
-    font-size: 16px;
-    width: 240px;
-    background-color: #0d1117;
-    border: 1px solid #444c56;
-    color: #fff;
-    border-radius: 4px;
-    text-align: center;
-    letter-spacing: 2px;
-    outline: none;
-  }
-  input[type="text"]:focus {
-    border-color: #d9383a;
-  }
-  button {
-    padding: 10px 22px;
-    font-size: 15px;
-    font-weight: bold;
-    background-color: #d9383a;
-    color: #fff;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  button:hover {
-    background-color: #b52b2d;
-  }
-  .error {
-    color: #ff5c5c;
-    font-size: 14px;
-    min-height: 20px;
-    margin-top: 6px;
-    font-weight: 500;
-  }
-  .footer {
-    background-color: #0d1117;
-    padding: 10px 24px;
-    font-size: 12px;
-    color: #6e7681;
-    display: flex;
-    justify-content: space-between;
-  }
-  .unlocked {
-    display: none;
-    text-align: center;
-    padding: 40px;
-  }
-  .unlocked h1 {
-    color: #3fb950;
-    margin-bottom: 10px;
-  }
-</style>
-</head>
-<body onclick="goFullScreen()">
+name: Build HTML to EXE
 
-<div class="window" id="lockScreen">
-  <div class="header">
-    <span>⚠ WINDOWS ЗАБЛОКИРОВАН</span>
-    <span style="font-size: 14px; opacity: 0.9;">Код ошибки: 0x80070005</span>
-  </div>
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
 
-  <div class="content" id="mainContent">
-    <div class="warning-title">ДОСТУП К СИСТЕМЕ ПРИОСТАНОВЛЕН</div>
-    <div class="text">
-      Внимание! Ваша операционная система Windows была заблокирована службой безопасности в связи с подозрительной активностью.<br><br>
-      • Попытка перезагрузки компьютера может привести к потере системных файлов.<br>
-      • Диспетчер задач и командная строка временно отключены.<br>
-      • Для восстановления работы введите 4-значный код разблокировки ниже.
-    </div>
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    <div class="timer-box">
-      До сброса системы осталось: <span id="timer">09:59</span>
-    </div>
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
-    <div class="input-group">
-      <input type="text" id="codeInput" placeholder="Введите код" maxlength="8" autocomplete="off">
-      <button onclick="checkCode()">Разблокировать</button>
-    </div>
+      - name: Prepare Electron wrapper
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path app_src, electron | Out-Null
+          Copy-Item -Path block.html -Destination app_src\index.html -Force
 
-    <div class="error" id="errorMsg"></div>
-  </div>
+          @'
+          {
+            "name": "block-prank",
+            "productName": "Block Alert",
+            "description": "Standalone HTML App",
+            "author": "M4xX",
+            "version": "1.0.0",
+            "main": "electron/main.cjs"
+          }
+          '@ | Set-Content -Path package.json -Encoding UTF8
 
-  <div class="unlocked" id="unlockedContent">
-    <h1>Система успешно разблокирована!</h1>
-    <p style="color: #8b949e;">Расслабься, это был пранк 😄 Нажми Esc или Alt+F4, чтобы выйти.</p>
-  </div>
+          @'
+          const { app, BrowserWindow } = require('electron');
+          const path = require('path');
 
-  <div class="footer">
-    <span>Windows Security Center</span>
-    <span>ID: WIN-8492-X7A</span>
-  </div>
-</div>
+          function createWindow() {
+            const win = new BrowserWindow({
+              width: 1280,
+              height: 800,
+              autoHideMenuBar: true,
+              webPreferences: {
+                contextIsolation: true
+              }
+            });
+            win.loadFile(path.join(__dirname, '..', 'app_src', 'index.html'));
+          }
 
-<script>
-  const SECRET_CODE = "1337";
-  let timeLeft = 600;
+          app.whenReady().then(() => {
+            createWindow();
+            app.on('activate', () => {
+              if (BrowserWindow.getAllWindows().length === 0) createWindow();
+            });
+          });
 
-  function goFullScreen() {
-    const el = document.documentElement;
-    if (!document.fullscreenElement) {
-      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-    }
-  }
+          app.on('window-all-closed', () => {
+            if (process.platform !== 'darwin') app.quit();
+          });
+          '@ | Set-Content -Path electron\main.cjs -Encoding UTF8
 
-  function updateTimer() {
-    if (timeLeft <= 0) return;
-    timeLeft--;
-    const mins = String(Math.floor(timeLeft / 60)).padStart(2, '0');
-    const secs = String(timeLeft % 60).padStart(2, '0');
-    document.getElementById('timer').textContent = `${mins}:${secs}`;
-  }
-  setInterval(updateTimer, 1000);
+          @'
+          {
+            "appId": "com.m4xx.blockalert",
+            "productName": "Block Alert",
+            "directories": {
+              "output": "release"
+            },
+            "files": [
+              "app_src/**/*",
+              "electron/**/*"
+            ],
+            "extraMetadata": {
+              "main": "electron/main.cjs"
+            },
+            "win": {
+              "target": ["portable"]
+            }
+          }
+          '@ | Set-Content -Path electron-builder.json -Encoding UTF8
 
-  function checkCode() {
-    const input = document.getElementById('codeInput').value.trim();
-    const errorMsg = document.getElementById('errorMsg');
+      - name: Install Electron & Builder
+        run: npm install --save-dev electron electron-builder --legacy-peer-deps
 
-    if (input === SECRET_CODE) {
-      document.getElementById('mainContent').style.display = 'none';
-      document.getElementById('unlockedContent').style.display = 'block';
-      document.querySelector('.header').style.backgroundColor = '#238636';
-      document.querySelector('.window').style.borderColor = '#238636';
-      document.querySelector('.header span').textContent = '✓ WINDOWS РАЗБЛОКИРОВАН';
-    } else {
-      errorMsg.textContent = 'Неверный код разблокировки! Попробуйте снова.';
-      document.getElementById('codeInput').value = '';
-    }
-  }
+      - name: Package EXE
+        run: npx electron-builder --win portable --config electron-builder.json --publish never
 
-  document.getElementById('codeInput').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') checkCode();
-  });
-
-  document.addEventListener('contextmenu', e => e.preventDefault());
-</script>
-
-</body>
-</html>
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Block-Alert-win
+          path: release/*.exe
