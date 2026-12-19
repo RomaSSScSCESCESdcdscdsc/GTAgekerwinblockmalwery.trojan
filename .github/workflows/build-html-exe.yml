@@ -1,0 +1,38 @@
+name: Build HTML to EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Prepare Electron wrapper
+        run: |
+          mkdir app_src electron
+          copy block.html app_src\index.html
+          node -e "const fs = require('fs'); fs.writeFileSync('package.json', JSON.stringify({ name: 'block-prank', productName: 'Block Alert', description: 'Standalone HTML App', author: 'M4xX', version: '1.0.0', main: 'electron/main.cjs' }, null, 2));"
+          node -e "const fs = require('fs'); fs.writeFileSync('electron/main.cjs', 'const { app, BrowserWindow } = require(\"electron\"); const path = require(\"path\"); function createWindow() { const win = new BrowserWindow({ width: 1280, height: 800, autoHideMenuBar: true, webPreferences: { contextIsolation: true } }); win.loadFile(path.join(__dirname, \"..\", \"app_src\", \"index.html\")); } app.whenReady().then(() => { createWindow(); app.on(\"activate\", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); }); app.on(\"window-all-closed\", () => { if (process.platform !== \"darwin\") app.quit(); });');"
+          node -e "const fs = require('fs'); fs.writeFileSync('electron-builder.json', JSON.stringify({ appId: 'com.m4xx.blockalert', productName: 'Block Alert', directories: { output: 'release' }, files: ['app_src/**/*', 'electron/**/*'], win: { target: ['portable'] } }, null, 2));"
+
+      - name: Install Electron & Builder
+        run: npm install --save-dev electron electron-builder --legacy-peer-deps
+
+      - name: Package EXE
+        run: npx electron-builder --win portable --config electron-builder.json --publish never
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Block-Alert-win
+          path: release/*.exe
